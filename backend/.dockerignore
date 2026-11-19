@@ -1,0 +1,17 @@
+**/__pycache__
+**/*.pyc
+.venv
+venv
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+tests
+*.db
+*.db-*
+.env
+.env.*
+Dockerfile
+.dockerignore
+.api_key

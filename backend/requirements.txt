@@ -1,0 +1,7 @@
+fastapi==0.164.0
+# Pinned explicitly: older versions have known advisories (pip-audit runs in CI).
+starlette==1.10.0
+uvicorn==0.54.0
+h11==0.16.0
+SQLAlchemy==2.1.9
+pydantic==2.14.3

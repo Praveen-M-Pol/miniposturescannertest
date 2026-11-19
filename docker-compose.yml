@@ -1,0 +1,68 @@
+name: mini-gauntlet
+
+# Shared hardening for both services.
+x-hardening: &hardening
+  read_only: true            # root filesystem is immutable; only listed mounts are writable
+  cap_drop: [ALL]            # neither process needs any Linux capability
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 256
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  api:
+    <<: *hardening
+    build: ./backend
+    image: mini-gauntlet-api:local
+    # Bound to localhost only: the API is meant to be reached through the
+    # dashboard's proxy (or from this machine), never from the network.
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      INVENTORY_PATH: /app/data/inventory.json
+      DATABASE_URL: sqlite:////data/gauntlet.db
+      MAX_WORKERS: "4"
+      MAX_CONCURRENT_SCANS: "2"
+      CORS_ORIGINS: http://localhost:3000
+      # Optional override; otherwise a random key is generated into the
+      # gauntlet-secrets volume on first start and reused afterwards.
+      API_KEY: ${GAUNTLET_API_KEY:-}
+      API_KEY_FILE: /secrets/api_key
+    volumes:
+      - ./data:/app/data:ro                # the snapshot is read-only input
+      - gauntlet-data:/data                # scans and findings survive restarts
+      - gauntlet-secrets:/secrets          # generated API key (shared with web, read-only there)
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    mem_limit: 512m
+    cpus: 1.0
+
+  web:
+    <<: *hardening
+    build: ./frontend
+    image: mini-gauntlet-web:local
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      API_KEY: ${GAUNTLET_API_KEY:-}
+      API_KEY_FILE: /run/gauntlet/api_key
+    volumes:
+      - gauntlet-secrets:/run/gauntlet:ro
+    tmpfs:
+      # nginx writes its pid, temp files and the rendered config here.
+      - /tmp:size=16m,mode=1777
+      - /etc/nginx/conf.d:size=1m,mode=1777
+    mem_limit: 128m
+    cpus: 0.5
+    depends_on:
+      api:
+        condition: service_healthy   # the key file exists once the API is healthy
+
+volumes:
+  gauntlet-data:
+  gauntlet-secrets:

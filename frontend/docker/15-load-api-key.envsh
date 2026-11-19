@@ -1,0 +1,30 @@
+#!/bin/sh
+# Sourced (not executed) by the nginx image's entrypoint before templates are
+# rendered, so the exported API_KEY is visible to the envsubst step.
+#
+# Key source, in order: $API_KEY if set, else the file at $API_KEY_FILE
+# (written by the API container into a shared, read-only-mounted volume).
+# Fails closed: without a valid key, nginx does not start.
+
+if [ -z "${API_KEY:-}" ]; then
+    if [ -n "${API_KEY_FILE:-}" ] && [ -r "${API_KEY_FILE}" ]; then
+        API_KEY="$(tr -d '\r\n' < "${API_KEY_FILE}")"
+    else
+        echo "15-load-api-key: no API_KEY and ${API_KEY_FILE:-API_KEY_FILE} is not readable" >&2
+        exit 1
+    fi
+fi
+
+# The key is pasted into nginx config: allow only URL-safe characters.
+case "${API_KEY}" in
+    "" | *[!A-Za-z0-9_-]*)
+        echo "15-load-api-key: API key must be non-empty and contain only [A-Za-z0-9_-]" >&2
+        exit 1
+        ;;
+esac
+if [ "${#API_KEY}" -lt 24 ]; then
+    echo "15-load-api-key: API key must be at least 24 characters" >&2
+    exit 1
+fi
+
+export API_KEY

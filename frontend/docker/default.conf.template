@@ -1,0 +1,67 @@
+# Rendered at container start by the nginx image's envsubst step.
+# Only ${API_KEY} is substituted (NGINX_ENVSUBST_FILTER in the Dockerfile).
+
+# Rate-limit scan *starts* per client IP. GET polling of /api/scans is not
+# limited: the map gives non-POST requests an empty key, which nginx skips.
+map $request_method $scan_start_key {
+    POST    $binary_remote_addr;
+    default "";
+}
+limit_req_zone $scan_start_key zone=scan_starts:1m rate=10r/m;
+
+server {
+    listen 3000;
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # The API needs only tiny request bodies.
+    client_max_body_size 16k;
+
+    # Defence in depth: even if untrusted text were ever rendered as HTML,
+    # inline scripts and event handlers would be blocked by this policy.
+    # (No location below uses add_header, so these apply everywhere.)
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Starting a scan: the dashboard is the trusted front door, so nginx adds
+    # the API key here. The key never reaches the browser. Anything a client
+    # sends in X-API-Key is overwritten.
+    location = /api/scans {
+        limit_req zone=scan_starts burst=5 nodelay;
+        limit_req_status 429;
+        proxy_set_header X-API-Key "${API_KEY}";
+        proxy_pass http://api:8000;
+        include /etc/nginx/proxy_params.inc;
+    }
+
+    # Every other API call is read-only and is proxied without the key.
+    location /api/ {
+        proxy_set_header X-API-Key "";
+        proxy_pass http://api:8000;
+        include /etc/nginx/proxy_params.inc;
+    }
+
+    # Hashed build assets can be cached forever.
+    location /assets/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+
+    # Client-side routing: unknown paths serve the SPA shell, never cached.
+    location / {
+        expires -1;
+        try_files $uri $uri/ /index.html;
+    }
+}
