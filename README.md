@@ -15,7 +15,8 @@ A small cloud posture scanner. It reads a snapshot of AWS, Azure and Google Clou
 
 More detail: [backend/README.md](backend/README.md) · [frontend/README.md](frontend/README.md)
 
-**CI:** green run for the final commit: _add the link after the first push_ (`https://github.com/<you>/<repo>/actions/runs/<id>`)
+**CI:** [![CI](https://github.com/Praveen-M-Pol/miniposturescannertest/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Praveen-M-Pol/miniposturescannertest/actions/workflows/ci.yml?query=branch%3Amain): the badge shows the status of the latest commit on `main`; the link opens its runs, with the final commit's run at the top.
+
 ---
 
 ## 1. Running the application
