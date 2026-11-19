@@ -9,7 +9,7 @@ RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip uninstall -y pip
 
 # ---- runtime stage: just the venv and the app code -------------------------
-FROM python:3.12.16-slim-trixie
+FROM python:3.12.16-slim-trixie AS runtime
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

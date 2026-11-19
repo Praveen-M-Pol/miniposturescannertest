@@ -90,6 +90,9 @@ jobs:
           tags: mini-gauntlet-api:local
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
+          # Always rebuild the runtime stage so apt security upgrades are
+          # re-applied; a cached layer would freeze old packages.
+          no-cache-filters: runtime
       - name: Build dashboard image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
@@ -99,6 +102,9 @@ jobs:
           tags: mini-gauntlet-web:local
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+          # Always rebuild the runtime stage so apk security upgrades are
+          # re-applied; a cached layer would freeze old packages.
+          no-cache-filters: runtime
       - name: Scan images for vulnerabilities (fails on fixable HIGH/CRITICAL)
         run: |
           for image in mini-gauntlet-api:local mini-gauntlet-web:local; do

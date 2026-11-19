@@ -72,7 +72,7 @@ Set `VITE_API_BASE_URL` at build time to call an API on a different origin. By d
 ## Docker
 
 - **Build stage:** `node:22.23.5-trixie-slim` runs `npm ci && npm run build`.
-- **Runtime:** `nginxinc/nginx-unprivileged:1.30.6-alpine3.24` (uid 101) serves `dist/` on port 3000 and proxies `/api/` to `api:8000`.
+- **Runtime:** `nginxinc/nginx-unprivileged:1.30.6-alpine3.24` with nginx upgraded in place to nginx.org's 1.30.7 package for HIGH CVE fixes (temporary until a 1.30.7 image is published; see the Dockerfile) (uid 101) serves `dist/` on port 3000 and proxies `/api/` to `api:8000`.
   - The image applies Alpine security updates at build time and removes `curl`.
   - It serves `/healthz` for the `HEALTHCHECK`. The image is about 90 MB.
 - **Config:** [docker/default.conf.template](docker/default.conf.template) is rendered at start by the image's `envsubst` step. Only `${API_KEY}` is substituted (`NGINX_ENVSUBST_FILTER`). It sets:
